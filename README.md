@@ -93,6 +93,7 @@ Reference code for what the documents describe. Not required in order to follow 
 | [`examples/browser-hitl-poc/`](examples/browser-hitl-poc/) | Multi-user browser broker: persistent profiles, server-side lock, fenced takeover. 8 test files |
 | [`examples/qwen38-official-omlx/`](examples/qwen38-official-omlx/) | Model install bundle with pinned revision, hashes, and a verifier |
 | [`examples/ornith15-omlx/`](examples/ornith15-omlx/) | Second isolated profile: 9B with Lightning MTP, own port, verifier and wiring script |
+| [`examples/qwen4-35b-omlx/`](examples/qwen4-35b-omlx/) | Current-generation MoE bundle (35B total / 3B active) on oMLX 0.8.6rc1, with the FP8-versus-4-bit sizing rationale |
 | [`examples/local-ai-control/`](examples/local-ai-control/) | Keeps the whole stack off at login and gives it a `local-ai up` / `local-ai down` switch |
 | [`examples/localagent-dashboard/`](examples/localagent-dashboard/) | Local Grafana stack per profile: exporter, Prometheus and a tabbed dashboard, loopback only |
 | [`examples/local-client-routes/`](examples/local-client-routes/) | Provider snippets that point Grok Build and dsh at the local facade |
