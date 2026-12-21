@@ -253,6 +253,31 @@ limit and concurrency is two. For untrusted networks, keep loopback and tunnel o
 `BIND_HOST = "127.0.0.1"` in `secure_server.py`, `"host": "127.0.0.1"` in `state/settings.json` and
 the two verifier expectations, then restart.
 
+### Per-guest sub keys
+
+oMLX accepts extra Bearer keys from `auth.sub_keys` in `state/settings.json`, alongside the main key
+in `state/api-key`. No extra route is exposed, so add or remove them by editing the file and
+restarting. Keep the file mode `600`; keys are stored in clear there.
+
+```bash
+qwen4-35b-omlx stop
+python3 -I - <<'PY'
+import json, secrets, datetime, pathlib
+p = pathlib.Path.home() / "models/qwen4-35b-omlx/state/settings.json"
+d = json.load(open(p))
+k = "sk-qwen4-" + secrets.token_hex(24)
+d["auth"].setdefault("sub_keys", []).append(
+    {"key": k, "name": "guest", "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+)
+json.dump(d, open(p, "w"), indent=2)
+print(k)
+PY
+qwen4-35b-omlx start
+```
+
+The main key keeps working; a wrong or missing key returns `401`. To revoke a guest, remove their
+entry from `auth.sub_keys` and restart. The guest uses the same `/v1` endpoints as the owner.
+
 ### MTP evidence
 
 ```bash

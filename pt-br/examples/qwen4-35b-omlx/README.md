@@ -255,6 +255,32 @@ dois. Em rede não confiável, mantenha loopback e use túnel SSH: defina `BIND_
 `secure_server.py`, `"host": "127.0.0.1"` em `state/settings.json` e as duas expectativas do
 verificador, e reinicie.
 
+### Sub chaves por convidado
+
+O oMLX aceita chaves Bearer extras em `auth.sub_keys` do `state/settings.json`, ao lado da chave
+principal em `state/api-key`. Nenhuma rota extra é exposta, então some ou remova editando o arquivo e
+reiniciando. Mantenha o arquivo com modo `600`; as chaves ficam em claro ali.
+
+```bash
+qwen4-35b-omlx stop
+python3 -I - <<'PY'
+import json, secrets, datetime, pathlib
+p = pathlib.Path.home() / "models/qwen4-35b-omlx/state/settings.json"
+d = json.load(open(p))
+k = "sk-qwen4-" + secrets.token_hex(24)
+d["auth"].setdefault("sub_keys", []).append(
+    {"key": k, "name": "convidado", "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+)
+json.dump(d, open(p, "w"), indent=2)
+print(k)
+PY
+qwen4-35b-omlx start
+```
+
+A chave principal continua funcionando; chave errada ou ausente devolve `401`. Para revogar um
+convidado, remova a entrada em `auth.sub_keys` e reinicie. O convidado usa os mesmos endpoints `/v1`
+do dono.
+
 ### Evidência de MTP
 
 ```bash
