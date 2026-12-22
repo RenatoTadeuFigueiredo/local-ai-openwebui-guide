@@ -93,6 +93,7 @@ Código de referência do que os documentos descrevem. Não é necessário para 
 | [`examples/ornith15-omlx/`](examples/ornith15-omlx/) | Segundo perfil isolado: modelo 9B com Lightning MTP, porta, verificador e script de wiring próprios |
 | [`examples/qwen4-35b-omlx/`](examples/qwen4-35b-omlx/) | Bundle MoE da geração atual (35B totais / 3B ativos) no oMLX 0.8.6rc1, com a justificativa de dimensionamento FP8 versus 4 bits |
 | [`examples/muse-glimmer-15-30b-omlx/`](examples/muse-glimmer-15-30b-omlx/) | Bundle denso 30B visão-linguagem com checkpoint oQ4e, draft DFlash-2 4 bits, oMLX 0.8.7 e comparação medida contra o Qwen4 |
+| [`examples/nemotron-cascade-3-omlx/`](examples/nemotron-cascade-3-omlx/) | Bundle híbrido Mamba-2/MoE 30B-A3B com checkpoint oQ4e-MTP, MTP nativo depth-3, oMLX 0.8.7 e comparação medida contra Qwen4 e Muse |
 | [`examples/local-ai-control/`](examples/local-ai-control/) | Mantém a stack desligada no login e dá a ela um interruptor `local-ai up` / `local-ai down` |
 | [`examples/localagent-dashboard/`](examples/localagent-dashboard/) | Stack Grafana local por perfil: exporter, Prometheus e dashboard em abas, só em loopback |
 | [`examples/local-client-routes/`](examples/local-client-routes/) | Trechos de provedor que apontam o Grok Build e o dsh para a fachada local |
