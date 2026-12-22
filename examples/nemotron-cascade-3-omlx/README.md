@@ -197,6 +197,25 @@ three models; prefill rates are reported over un-cached tokens.
 | 260k | Qwen4-35B-A3B | 260,019 | 57,344 (22%) | 216.0 s | 938 | 44.7 | 218.9 s | content + reasoning |
 | 260k | Nemotron Cascade 3 | 259,998 | 59,392 (23%) | 660.2 s | 304 | 32.7 | 665.9 s | content + reasoning |
 | 260k | Muse Glimmer 1.5 | 260,147 | 59,392 (23%) | 2,122.1 s | 95 | 13.5 | 2,141.3 s | reasoning (thinking cap) |
+Legend:
+
+- **Size** — nominal prompt size bucket (30k, 120k or 260k tokens); each model tokenized the same
+  filler text with its own tokenizer.
+- **Model** — local profile measured; Qwen4 with MTP off, Nemotron with embedded MTP on, Muse with
+  DFlash-2 on.
+- **Prompt tokens** — actual prompt token count reported by the server for that request.
+- **Cached** — prefix-cache tokens reused from an earlier request; percentage is of prompt tokens.
+- **Prefill** — server `prompt_eval_duration`, from request start to first generated token
+  (uncached prefill only; cached blocks are restored separately).
+- **Prefill tok/s** — server `prompt_tokens_per_second`: uncached prompt tokens evaluated per
+  second of prefill time.
+- **Decode tok/s** — server `generation_tokens_per_second`: generated tokens per second during the
+  decode phase, over the 102–256 tokens produced in that request.
+- **Wall** — total request wall time, including prefill, decode and stream overhead.
+- **Needle** — whether the secret code placed near the middle of the prompt appeared in the model's
+  visible `content`, in `reasoning_content`, or both; "thinking cap" means the 256-token output limit
+  ended inside reasoning before a visible answer was emitted.
+
 
 Profiles as configured during the run: Qwen4 two-session profile with MTP off (34.44 GB reported,
 guard ceiling 51–58 GB), Nemotron Cascade 3 with embedded MTP on (19.19 GB, guard 68–69 GB), Muse

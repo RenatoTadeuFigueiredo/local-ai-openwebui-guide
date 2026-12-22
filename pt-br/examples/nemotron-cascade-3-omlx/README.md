@@ -201,6 +201,26 @@ execuções de 120k e 260k reutilizaram o prefixo de enchimento compartilhado do
 | 260k | Qwen4-35B-A3B | 260.019 | 57.344 (22%) | 216,0 s | 938 | 44,7 | 218,9 s | content + reasoning |
 | 260k | Nemotron Cascade 3 | 259.998 | 59.392 (23%) | 660,2 s | 304 | 32,7 | 665,9 s | content + reasoning |
 | 260k | Muse Glimmer 1.5 | 260.147 | 59.392 (23%) | 2.122,1 s | 95 | 13,5 | 2.141,3 s | reasoning (cap de thinking) |
+Legenda:
+
+- **Tamanho** — faixa nominal do prompt (30k, 120k ou 260k tokens); cada modelo tokenizou o mesmo
+  texto de enchimento com o próprio tokenizer.
+- **Modelo** — perfil local medido; Qwen4 com MTP desligado, Nemotron com MTP embutido ligado, Muse
+  com DFlash-2 ligado.
+- **Tokens de prompt** — total real de tokens de prompt reportado pelo servidor na requisição.
+- **Em cache** — tokens de prefixo reutilizados de uma requisição anterior; o percentual é sobre os
+  tokens de prompt.
+- **Prefill** — `prompt_eval_duration` do servidor, do início da requisição até o primeiro token
+  gerado (só prefill sem cache; blocos em cache são restaurados à parte).
+- **Prefill tok/s** — `prompt_tokens_per_second` do servidor: tokens de prompt sem cache avaliados
+  por segundo de prefill.
+- **Decode tok/s** — `generation_tokens_per_second` do servidor: tokens gerados por segundo na fase
+  de decode, sobre os 102–256 tokens produzidos na requisição.
+- **Parede** — tempo total de parede da requisição, incluindo prefill, decode e overhead de stream.
+- **Agulha** — se o código secreto colocado perto do meio do prompt apareceu no `content` visível,
+  no `reasoning_content`, ou nos dois; "cap de thinking" significa que o limite de 256 tokens
+  acabou dentro do raciocínio antes de emitir resposta visível.
+
 
 Perfis como configurados na rodada: Qwen4 perfil de duas sessões com MTP desligado (34,44 GB
 reportados, teto do guard 51–58 GB), Nemotron Cascade 3 com MTP embutido ligado (19,19 GB, guard
