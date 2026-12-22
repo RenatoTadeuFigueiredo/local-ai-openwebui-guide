@@ -153,6 +153,31 @@ Not measured: long-context canaries, 1M context, quality evals, thermal behaviou
 prefix-cache exactness. Tool calling, reasoning separation, router Anthropic API (non-stream,
 stream, `tool_use`, `thinking`) and LAN access were verified live.
 
+### Context-size scaling (December 22, 2026)
+
+Same profile, MTP on, `enable_thinking=true`, needle placed at ~50% of a repeated filler prompt.
+The prompt was sent through the normal chat route; `cached` is the SSD/prefix-cache reuse from the
+previous size run (the filler prefix was shared). All requests returned HTTP 200.
+
+| Prompt size | Prompt tokens | Cached | Prefill (uncached) | Prefill rate | Decode | Needle |
+|---|---:|---:|---:|---:|---:|---|
+| Small ~30k (cold) | 30,004 | 0 | 36.9 s | 812 tok/s | 44.5 tok/s (10-token run) | missed with thinking off; with thinking on at 27–30k found in `reasoning_content` |
+| Small ~30k (warm cache) | 30,003 | 29,998 | 0.08 s | 60.6 tok/s prompt-reported | 83.6 tok/s (256 tokens) | found in `reasoning_content`; output hit `max_tokens` before visible answer |
+| Medium ~120k | 120,006 | 26,624 (22%) | 197.7 s | 472 tok/s | 39.0 tok/s (256 tokens) | found in `reasoning_content`; output hit `max_tokens` before visible answer |
+| Large ~260k | 259,998 | 59,392 (23%) | 648.6 s (10.8 min) | 309 tok/s | 33.5 tok/s (180 tokens) | found in both `reasoning_content` and `content` (`NEMOTRON_CASCADE-4417-SIGMA`) |
+
+Prefill slows as the un-cached token count grows (812 → 472 → 309 tok/s, roughly 2.6x from 30k to
+260k) and decode at long context falls from ~82 tok/s at 30k to 39 tok/s at 120k and 33.5 tok/s at
+260k while the Mamba state stays constant and only the 6 attention layers grow their KV cache. A
+fully cold 120k/260k request at these rates would take roughly 4.2 min / 14 min; the measured
+times above reused a 22–23% prefix from earlier runs. Memory: 19.19 GB model memory reported by
+oMLX, `phys_footprint_peak` 25 GB, balanced guard ceiling 72.7–75.5 GB; the SSD prefix cache grew
+to 11 GB (19 files). A 256-token output cap spent entirely in thinking prevented the final visible
+answer at 30k warm and 120k; at 260k the answer finished in 180 tokens. Needle retrieval at 30k with
+thinking disabled and a 10-token cap failed ("Não há códigos secretos em sua mensagem."), so thinking
+improved retrieval in this probe.
+
+
 ### Router and Claude Code
 
 The local Claude Code router recognizes `nemotron*` and forwards to `http://127.0.0.1:8089` with

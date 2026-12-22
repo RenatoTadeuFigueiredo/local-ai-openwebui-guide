@@ -156,6 +156,32 @@ Não medido: canários de contexto longo, contexto 1M, evals de qualidade, compo
 exatidão de prefix-cache multi-turno. Tool calling, separação de raciocínio, API Anthropic do
 roteador (non-stream, stream, `tool_use`, `thinking`) e acesso LAN foram verificados ao vivo.
 
+### Escala por tamanho de contexto (22 de dezembro de 2026)
+
+Mesmo perfil, MTP ligado, `enable_thinking=true`, agulha no meio (~50%) de um prompt de enchimento
+repetido. O prompt foi enviado pela rota normal de chat; `cached` é o reúso do cache de prefixo/SSD
+da execução de tamanho anterior (o prefixo de enchimento era compartilhado). Todas as requisições
+retornaram HTTP 200.
+
+| Tamanho do prompt | Tokens de prompt | Em cache | Prefill (sem cache) | Taxa de prefill | Decode | Agulha |
+|---|---:|---:|---:|---:|---:|---|
+| Pequeno ~30k (frio) | 30.004 | 0 | 36,9 s | 812 tok/s | 44,5 tok/s (execução de 10 tokens) | perdeu com thinking off; com thinking on em 27–30k achada em `reasoning_content` |
+| Pequeno ~30k (cache quente) | 30.003 | 29.998 | 0,08 s | 60,6 tok/s reportado pelo prompt | 83,6 tok/s (256 tokens) | achada em `reasoning_content`; saída bateu `max_tokens` antes da resposta visível |
+| Médio ~120k | 120.006 | 26.624 (22%) | 197,7 s | 472 tok/s | 39,0 tok/s (256 tokens) | achada em `reasoning_content`; saída bateu `max_tokens` antes da resposta visível |
+| Grande ~260k | 259.998 | 59.392 (23%) | 648,6 s (10,8 min) | 309 tok/s | 33,5 tok/s (180 tokens) | achada em `reasoning_content` e `content` (`NEMOTRON_CASCADE-4417-SIGMA`) |
+
+O prefill desacelera conforme o número de tokens sem cache cresce (812 → 472 → 309 tok/s, cerca de
+2,6× de 30k para 260k) e o decode em contexto longo cai de ~82 tok/s em 30k para 39 tok/s em 120k e
+33,5 tok/s em 260k, enquanto o estado Mamba fica constante e só as 6 camadas de atenção crescem o KV
+cache. Uma requisição totalmente fria de 120k/260k nessas taxas levaria cerca de 4,2 min / 14 min;
+os tempos acima reutilizaram 22–23% do prefixo de execuções anteriores. Memória: 19,19 GB reportados
+pelo oMLX, `phys_footprint_peak` 25 GB, teto do guard balanceado 72,7–75,5 GB; o cache de prefixo SSD
+cresceu para 11 GB (19 arquivos). Um limite de 256 tokens gasto todo em thinking impediu a resposta
+visível final em 30k quente e 120k; em 260k a resposta terminou em 180 tokens. A recuperação da
+agulha em 30k com thinking desligado e limite de 10 tokens falhou ("Não há códigos secretos em sua
+mensagem."), então o thinking melhorou a recuperação nesta sonda.
+
+
 ### Roteador e Claude Code
 
 O roteador local do Claude Code reconhece `nemotron*` e encaminha para `http://127.0.0.1:8089` com
