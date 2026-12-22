@@ -173,6 +173,14 @@ reads every weight per token and cannot match MoE decode. Splash changes Muse's 
 context from 9× slower than Qwen4 to 3.7× slower in prefill and 5.4× slower in wall time; the dense
 architecture remains the limit at 260k.
 
+**Quantisation caveat:** all three checkpoints belong to the `oQ4e` family (4-bit affine group-64
+base with lifted higher-bit tensors), but they are not at identical effective precision: Qwen4
+4.96 bits/weight (753 lifted tensors at 4/32, 6/64, 8/64, 8/128), Nemotron Cascade 3 ~5.13
+bits/weight (118 tensors lifted to 8/64, imatrix-calibrated community build), Muse Glimmer 5.52
+bits/weight (103 tensors lifted: 98 at 5/64, 5 at 6/64, community `mlx-community` build, plus an
+unloaded BF16 vision tower and a separate INT4 DFlash2 draft). The throughput gap is dominated by
+dense versus MoE active parameters, not by the bit differences.
+
 ### Memory and startup
 
 | Measurement | Result |

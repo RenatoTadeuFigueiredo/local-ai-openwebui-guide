@@ -174,6 +174,14 @@ todos os pesos por token e não alcança o decode MoE. O Splash muda a posição
 curto de 9× mais lento que o Qwen4 para 3,7× no prefill e 5,4× no tempo de parede; a arquitetura
 densa continua sendo o limite em 260k.
 
+**Ressalva de quantização:** os três checkpoints pertencem à família `oQ4e` (base 4 bits affine
+grupo 64 com tensores elevados a mais bits), mas não estão em precisão efetiva idêntica: Qwen4
+4,96 bits/peso (753 tensores elevados em 4/32, 6/64, 8/64, 8/128), Nemotron Cascade 3 ~5,13
+bits/peso (118 tensores elevados para 8/64, build comunitário calibrado por imatrix), Muse Glimmer
+5,52 bits/peso (103 tensores elevados: 98 em 5/64, 5 em 6/64, build comunitário `mlx-community`,
+mais uma torre de visão BF16 não carregada e um draft DFlash2 INT4 separado). A diferença de
+vazão é dominada por denso versus parâmetros ativos MoE, não pela diferença de bits.
+
 ### Memória e partida
 
 | Medição | Resultado |

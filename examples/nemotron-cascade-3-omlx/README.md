@@ -128,20 +128,30 @@ stayed flat at 73.2 tok/s while effective wall throughput dropped.
 ### Comparison with Qwen4-35B-A3B and Muse-Glimmer-1.5-30B on the same Mac
 
 Qwen4 is a 35B MoE with 3B active parameters; Cascade 3 is a 31.6B hybrid Mamba-2/MoE with ~3B
-active; Muse Glimmer is dense 29.6B. Qwen4's MTP bundle remains the fastest single-request profile,
-Cascade 3 sits close to Qwen4 at concurrency 2 while using a much smaller payload than Qwen4 and
-staying text-only.
+active; Muse Glimmer is dense 29.6B. Qwen4's MTP bundle remains the fastest single-request profile
+in open prose/code, Cascade 3 sits close to Qwen4 at concurrency 2 while using a much smaller
+payload and staying text-only, and Muse Glimmer now runs under Splash 1.9.1 (the old oMLX 0.8.7
+baseline is kept in the [oMLX bundle](../muse-glimmer-15-30b-omlx/README.md) and in the note below).
 
-| Measurement | Nemotron Cascade 3 | Qwen4-35B-A3B | Muse Glimmer 1.5 |
+| Measurement | Nemotron Cascade 3 | Qwen4-35B-A3B | Muse Glimmer 1.5 (Splash) |
 |---|---:|---:|---:|
-| 1 request, server decode | 81.8 tok/s (MTP on) / 95.8 (MTP off) | 111.3 tok/s (MTP on) / 98.2 (off) | 38.8 tok/s (DFlash-2) |
-| 2 concurrent, per request | 73.2 tok/s | 65.3 tok/s (MTP off) | 19.9 tok/s |
-| 5 concurrent, per request | 73.2 tok/s | 38.3 tok/s (MTP off) | 15.6 tok/s |
-| Aggregate, 2 concurrent | 122.6 tok/s | 129.9 tok/s | 30.1 tok/s |
-| Aggregate, 5 concurrent | 109.3 tok/s | 185.8 tok/s | 22.9 tok/s |
-| Payload | 18.87 GiB | 32.8 GiB | 19.15 GiB + 1.7 GB draft |
-| Context KV at 262144 | ~0.4 GB at 66K (6 attention layers, 2 KV heads) | 20B n-gram table dominates | ~3.5 GB (13 global layers, 2 KV heads) |
+| 1 request, decode | 81.8 tok/s server (MTP on) / 95.8 (off) | 111.3 tok/s server (MTP on) / 98.2 (off) | 29–43 tok/s effective prose/code; 114–132 JSON (low effort) |
+| 2 concurrent, per request | 73.2 tok/s | 65.3 tok/s (MTP off) | 36.8 tok/s effective (serialized; ~29 tok/s wall aggregate) |
+| 5 concurrent, per request | 73.2 tok/s | 38.3 tok/s (MTP off) | 35.9 tok/s effective avg (serialized; ~28 tok/s wall aggregate) |
+| Aggregate, 2 concurrent | 122.6 tok/s | 129.9 tok/s | ~29 tok/s wall |
+| Aggregate, 5 concurrent | 109.3 tok/s | 185.8 tok/s | ~28 tok/s wall |
+| Payload | 18.87 GiB | 32.8 GiB | 19.15 GiB total (15.6 GiB text loaded; vision skipped) + 1.7 GB INT4 draft |
+| Context KV at 262144 | ~0.4 GB at 66K (6 attention layers, 2 KV heads) | 20B n-gram table dominates | ~1.8 GB INT8 (13 global layers, 2 KV heads; sliding layers BF16) |
 | Context | 1M native, 262144 operational | 262144 | 1M native, 262144 operational |
+
+**Quantisation is not identical.** All three use the `oQ4e` family — a 4-bit affine group-64 base
+with selected tensors lifted to higher bits — but the lift mixes and effective precision differ:
+Qwen4 4.96 bits/weight (753 lifted tensors: 4/32, 6/64, 8/64, 8/128), Nemotron Cascade 3
+~5.13 bits/weight (118 tensors lifted to 8/64, imatrix-calibrated community quant), Muse Glimmer
+5.52 bits/weight (103 tensors lifted: 98 at 5/64, 5 at 6/64, community `mlx-community` oQ4e).
+Muse also keeps an unloaded BF16 vision tower on disk and a separate INT4 DFlash2 draft. The
+decode gap is driven mainly by architecture (dense 29.6B reads every weight per token versus
+~3B active for the two MoEs), not by the bit differences.
 
 Vendor benchmarks from the NVIDIA model card (self-reported, not reproduced here): SWE Verified
 75.7, Terminal-Bench 2.1 85.3, DeepSWE v1.1 55.4, NL2Repo 55.6, AIME26 93.8, LiveCodeBench v6 84.2,
@@ -178,80 +188,91 @@ thinking disabled and a 10-token cap failed ("Não há códigos secretos em sua 
 improved retrieval in this probe.
 
 
-### Cross-model context scaling (December 22, 2026)
-
-> **Muse update (December 23):** the Muse Glimmer rows below are the oMLX `0.8.7` baseline. The
-> [Splash profile](../muse-glimmer-15-30b-splash/README.md) with the Meta INT4 DFlash2 assistant
-> measures 373.8 / 188.2 / 135.7 prefill tok/s and 46.3 / 33.8 / 19.9 decode tok/s at 30k / 120k /
-> 260k (wall 85.8 s / 566.3 s / 1599.9 s).
+### Cross-model context scaling (December 22, 2026; Muse re-measured December 23, 2026)
 
 Same probe script, prompt construction, needle placement, `temperature=1.0`, `top_p=0.95`,
 `max_tokens=256`, thinking enabled, one request at a time, each profile's SSD cache cleared before
 its run. Each model tokenized the prompt with its own tokenizer to the same nominal target. The
 120k and 260k runs reused a shared filler prefix from the preceding size (10–23% cached) for all
-three models; prefill rates are reported over un-cached tokens.
+three models; prefill rates are reported over un-cached tokens. Muse rows now use Splash 1.9.1 on
+the same `oQ4e` checkpoint with Meta's packed INT4 DFlash2 assistant; the former oMLX 0.8.7 Muse
+baseline is in the footnote below.
 
-| Size | Model | Prompt tokens | Cached | Prefill | Prefill tok/s | Decode tok/s | Wall | Needle |
+| Size | Model | Prompt tokens | Cached/reused | Prefill | Prefill tok/s | Decode tok/s | Wall | Needle |
 |---|---|---:|---:|---:|---:|---:|---:|---|
 | 30k | Qwen4-35B-A3B | 30,015 | 0 | 21.9 s | 1,374 | 81.2 | 23.3 s | content + reasoning |
 | 30k | Nemotron Cascade 3 | 30,003 | 0 | 32.1 s | 934 | 69.1 | 35.9 s | reasoning (thinking cap) |
-| 30k | Muse Glimmer 1.5 | 30,133 | 0 | 189.9 s | 159 | 15.3 | 204.8 s | content + reasoning |
+| 30k | Muse Glimmer 1.5 (Splash) | 30,133 | 128 (0%) | 80.3 s | 374 | 46.3 | 85.8 s | reasoning (thinking cap) |
 | 120k | Qwen4-35B-A3B | 120,015 | 12,288 (10%) | 85.8 s | 1,256 | 71.8 | 87.4 s | content + reasoning |
 | 120k | Nemotron Cascade 3 | 120,006 | 14,336 (12%) | 190.5 s | 555 | 44.1 | 196.4 s | reasoning (thinking cap) |
-| 120k | Muse Glimmer 1.5 | 120,136 | 14,336 (12%) | 812.2 s | 130 | 15.9 | 828.4 s | reasoning (thinking cap) |
+| 120k | Muse Glimmer 1.5 (Splash) | 120,136 | 14,976 (12%) | 558.7 s | 188 | 33.8 | 566.3 s | reasoning (thinking cap) |
 | 260k | Qwen4-35B-A3B | 260,019 | 57,344 (22%) | 216.0 s | 938 | 44.7 | 218.9 s | content + reasoning |
 | 260k | Nemotron Cascade 3 | 259,998 | 59,392 (23%) | 660.2 s | 304 | 32.7 | 665.9 s | content + reasoning |
-| 260k | Muse Glimmer 1.5 | 260,147 | 59,392 (23%) | 2,122.1 s | 95 | 13.5 | 2,141.3 s | reasoning (thinking cap) |
+| 260k | Muse Glimmer 1.5 (Splash) | 260,147 | 44,992 (17%) | 1,586.9 s | 136 | 19.9 | 1,599.9 s | reasoning (thinking cap) |
+
 Legend:
 
 - **Size** — nominal prompt size bucket (30k, 120k or 260k tokens); each model tokenized the same
   filler text with its own tokenizer.
 - **Model** — local profile measured; Qwen4 with MTP off, Nemotron with embedded MTP on, Muse with
-  DFlash-2 on.
+  Splash 1.9.1 + DFlash2 INT4 + ANE FFN split.
 - **Prompt tokens** — actual prompt token count reported by the server for that request.
-- **Cached** — prefix-cache tokens reused from an earlier request; percentage is of prompt tokens.
-- **Prefill** — server `prompt_eval_duration`, from request start to first generated token
-  (uncached prefill only; cached blocks are restored separately).
-- **Prefill tok/s** — server `prompt_tokens_per_second`: uncached prompt tokens evaluated per
-  second of prefill time.
-- **Decode tok/s** — server `generation_tokens_per_second`: generated tokens per second during the
-  decode phase, over the 102–256 tokens produced in that request.
+- **Cached/reused** — prefix-cache tokens reused from an earlier request; percentage is of prompt
+  tokens. For Muse Splash this is KV matched (`reuse_end_tokens`); its state-level
+  `cached_tokens` was 128 at 30k and 15,104 at 120k/260k, while KV dedup reused 14,976/44,992.
+- **Prefill** — time from request start to first generated token (Splash `own prefill`; oMLX
+  `prompt_eval_duration`), over un-cached tokens.
+- **Prefill tok/s** — uncached prompt tokens evaluated per second of prefill time
+  (`(prompt - reused) / prefill`).
+- **Decode tok/s** — generated tokens per second during decode, over the 102–256 tokens produced.
 - **Wall** — total request wall time, including prefill, decode and stream overhead.
 - **Needle** — whether the secret code placed near the middle of the prompt appeared in the model's
   visible `content`, in `reasoning_content`, or both; "thinking cap" means the 256-token output limit
   ended inside reasoning before a visible answer was emitted.
 
+*Former oMLX 0.8.7 Muse baseline:* 30k 189.9 s prefill / 159 tok/s / 15.3 decode / 204.8 s wall;
+120k 812.2 s / 130 / 15.9 / 828.4 s; 260k 2,122.1 s / 95 / 13.5 / 2,141.3 s (KV reused 128 /
+14,336 / 59,392). Splash improves Muse 2.36×/1.45×/1.34× in prefill and 3.0×/2.1×/1.5× in decode
+at 30k/120k/260k.
 
 Profiles as configured during the run: Qwen4 two-session profile with MTP off (34.44 GB reported,
 guard ceiling 51–58 GB), Nemotron Cascade 3 with embedded MTP on (19.19 GB, guard 68–69 GB), Muse
-Glimmer with DFlash-2 on (22.08 GB, guard 51–52 GB). Wall times include the 102–256 generated
-tokens; Qwen4 finished visible answers in 102–119 tokens, Nemotron used 180–256 mostly reasoning
-tokens, Muse 226–256 mostly reasoning tokens. Time to first token is the prefill column.
+Glimmer under Splash 1.9.1 with DFlash2 INT4, INT8 KV, BF16 activations and ANE FFN split (19.9 GB
+actual, 20.1 GB peak, 113.1 GB automatic Metal ceiling; 4 request lanes). Wall times include the
+102–256 generated tokens; Qwen4 finished visible answers in 102–119 tokens, Nemotron used 180–256
+mostly reasoning tokens, Muse 226–256 mostly reasoning tokens. Time to first token is the prefill
+column.
 
-At 260k a real request waits ~3.6 min on Qwen4, ~11 min on Nemotron and ~35 min on Muse; Qwen4 is
-2.2–3.1× faster to first token than Nemotron and 9.5–9.8× faster than Muse, while Nemotron is
-3.2–5.9× faster than Muse. Qwen4 and Nemotron decode at 33–72 tok/s at long context; Muse is dense
-and stays around 13–16 tok/s. All three retrieved the needle at 260k; only Qwen4 and Nemotron also
+At 260k a real request waits ~3.6 min on Qwen4, ~11 min on Nemotron and ~26.5 min on Muse (Splash;
+was ~35 min under oMLX); Qwen4 is 2.2–3.1× faster to first token than Nemotron and 3.7–7.3× faster
+than Muse (Splash), while Nemotron is 2.4–2.9× faster than Muse (Splash). Qwen4 and Nemotron decode
+at 33–81 tok/s at long context; Muse is dense and decodes at 46/34/20 tok/s at 30k/120k/260k under
+Splash (was 13–16 tok/s). All three retrieved the needle at 260k; only Qwen4 and Nemotron also
 finished the visible answer within 256 tokens.
 
 
-### Three concurrent requests (December 22, 2026)
+### Three concurrent requests (December 22, 2026; Muse re-measured December 23, 2026)
 
-All three profiles configure `max_concurrent_requests: 2`, so a third simultaneous request waits in
-the scheduler queue. Measured with three cold prompts (~25k–27k tokens each, distinct nonces,
-thinking enabled, `max_tokens=64`) submitted at once:
+Qwen4 and Nemotron configure `max_concurrent_requests: 2`, so a third simultaneous request waits in
+the scheduler queue. Muse Splash allows 4 request lanes, but its scheduler still prefills one
+request at a time for throughput, so requests queue in prefill steps as well. Measured with three
+cold prompts (~24k–27k tokens each, distinct nonces, thinking enabled, `max_tokens=64`) submitted
+at once:
 
 | Model | Prompt tokens each | TTFT req 1 / 2 / 3 | All 3 finished | Single cold TTFT at same size | Total scaling |
 |---|---:|---:|---:|---:|---:|
 | Qwen4-35B-A3B | 25,795 | 39.5 s / 39.6 s / 59.5 s | 60.3 s | ~18.8 s | 3.2× |
 | Nemotron Cascade 3 | 27,180 | 43.7 s / 46.5 s / 71.4 s | 72.2 s | ~29.1 s | 2.5× |
-| Muse Glimmer 1.5 | 24,752 | 297.3 s / 297.3 s / 459.4 s | 462.8 s | ~156 s | 3.0× |
+| Muse Glimmer 1.5 (Splash) | 23,688 | 69.9 s / 153.9 s / 248.0 s | 249.3 s | ~70 s | 3.6× |
+| *Muse Glimmer 1.5 (oMLX, old)* | *24,752* | *297.3 s / 297.3 s / 459.4 s* | *462.8 s* | *~156 s* | *3.0×* |
 
-The first two requests share the GPU and finish at roughly 2× the single-request prefill time; the
-third waits for a slot and finishes at roughly 3×. Total wall time is therefore about 2.5–3.2× a
-single cold request. Decode speed also drops while two requests share the decode batches: measured
-server decode during the pair was 26.6–64.9 tok/s on Qwen4, 16.9 tok/s on Nemotron and 6.4–6.7
-tok/s on Muse, rising back to the solo rate once the third ran alone.
+For Qwen4 and Nemotron the first two requests share the GPU and finish at roughly 2× the
+single-request prefill time; the third waits for a slot and finishes at roughly 3×. Splash serializes
+Muse prefill in ~70–82 s per request, with decode overlapping the next prefill; all three finish in
+249.3 s, 1.86× faster than the old oMLX Muse total. Decode speed also drops while two requests share
+the decode batches on Qwen4/Nemotron (server decode during the pair was 26.6–64.9 tok/s on Qwen4
+and 16.9 tok/s on Nemotron, rising back once the third ran alone); the three Splash Muse requests
+finished at 51.3 / 33.5 / 50.4 tok/s, well above the old oMLX Muse pair rate of 6.4–6.7 tok/s.
 
 Projected all-three-finish time at 120k and 260k, using the measured scaling factors and full-cold
 single-request prefill at the measured uncached rates (no shared-prefix cache between the three):
@@ -260,12 +281,14 @@ single-request prefill at the measured uncached rates (no shared-prefix cache be
 |---|---:|---:|---:|
 | Qwen4-35B-A3B | ~70 s | ~5.1 min | ~14.8 min |
 | Nemotron Cascade 3 | ~80 s | ~9.0 min | ~35.7 min |
-| Muse Glimmer 1.5 | ~9.5 min | ~46 min | ~2 h 18 min |
+| Muse Glimmer 1.5 (Splash) | ~5.2 min | ~28 min | ~80 min |
+| *Muse Glimmer 1.5 (oMLX, old)* | *~9.5 min* | *~46 min* | *~2 h 18 min* |
 
-Raising `max_concurrent_requests` to 3 would start all three together, but each of the first two
-would then wait ~3× single instead of ~2×; total wall time is roughly unchanged because the GPU
-prefill work is the same. The 2-slot policy keeps two requests at better latency and queues the
-third.
+Raising `max_concurrent_requests` to 3 on Qwen4/Nemotron would start all three together, but each
+of the first two would then wait ~3× single instead of ~2×; total wall time is roughly unchanged
+because the GPU prefill work is the same. The 2-slot policy keeps two requests at better latency
+and queues the third. Splash already has 4 lanes and still serializes Muse prefill for throughput;
+its gain comes from faster prefill, not parallel long prefills.
 
 
 ### Router and Claude Code
