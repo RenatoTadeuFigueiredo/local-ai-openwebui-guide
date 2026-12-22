@@ -178,6 +178,39 @@ thinking disabled and a 10-token cap failed ("Não há códigos secretos em sua 
 improved retrieval in this probe.
 
 
+### Cross-model context scaling (December 22, 2026)
+
+Same probe script, prompt construction, needle placement, `temperature=1.0`, `top_p=0.95`,
+`max_tokens=256`, thinking enabled, one request at a time, each profile's SSD cache cleared before
+its run. Each model tokenized the prompt with its own tokenizer to the same nominal target. The
+120k and 260k runs reused a shared filler prefix from the preceding size (10–23% cached) for all
+three models; prefill rates are reported over un-cached tokens.
+
+| Size | Model | Prompt tokens | Cached | Prefill | Prefill tok/s | Decode tok/s | Wall | Needle |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| 30k | Qwen4-35B-A3B | 30,015 | 0 | 21.9 s | 1,374 | 81.2 | 23.3 s | content + reasoning |
+| 30k | Nemotron Cascade 3 | 30,003 | 0 | 32.1 s | 934 | 69.1 | 35.9 s | reasoning (thinking cap) |
+| 30k | Muse Glimmer 1.5 | 30,133 | 0 | 189.9 s | 159 | 15.3 | 204.8 s | content + reasoning |
+| 120k | Qwen4-35B-A3B | 120,015 | 12,288 (10%) | 85.8 s | 1,256 | 71.8 | 87.4 s | content + reasoning |
+| 120k | Nemotron Cascade 3 | 120,006 | 14,336 (12%) | 190.5 s | 555 | 44.1 | 196.4 s | reasoning (thinking cap) |
+| 120k | Muse Glimmer 1.5 | 120,136 | 14,336 (12%) | 812.2 s | 130 | 15.9 | 828.4 s | reasoning (thinking cap) |
+| 260k | Qwen4-35B-A3B | 260,019 | 57,344 (22%) | 216.0 s | 938 | 44.7 | 218.9 s | content + reasoning |
+| 260k | Nemotron Cascade 3 | 259,998 | 59,392 (23%) | 660.2 s | 304 | 32.7 | 665.9 s | content + reasoning |
+| 260k | Muse Glimmer 1.5 | 260,147 | 59,392 (23%) | 2,122.1 s | 95 | 13.5 | 2,141.3 s | reasoning (thinking cap) |
+
+Profiles as configured during the run: Qwen4 two-session profile with MTP off (34.44 GB reported,
+guard ceiling 51–58 GB), Nemotron Cascade 3 with embedded MTP on (19.19 GB, guard 68–69 GB), Muse
+Glimmer with DFlash-2 on (22.08 GB, guard 51–52 GB). Wall times include the 102–256 generated
+tokens; Qwen4 finished visible answers in 102–119 tokens, Nemotron used 180–256 mostly reasoning
+tokens, Muse 226–256 mostly reasoning tokens. Time to first token is the prefill column.
+
+At 260k a real request waits ~3.6 min on Qwen4, ~11 min on Nemotron and ~35 min on Muse; Qwen4 is
+2.2–3.1× faster to first token than Nemotron and 9.5–9.8× faster than Muse, while Nemotron is
+3.2–5.9× faster than Muse. Qwen4 and Nemotron decode at 33–72 tok/s at long context; Muse is dense
+and stays around 13–16 tok/s. All three retrieved the needle at 260k; only Qwen4 and Nemotron also
+finished the visible answer within 256 tokens.
+
+
 ### Router and Claude Code
 
 The local Claude Code router recognizes `nemotron*` and forwards to `http://127.0.0.1:8089` with

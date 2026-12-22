@@ -182,6 +182,40 @@ agulha em 30k com thinking desligado e limite de 10 tokens falhou ("Não há có
 mensagem."), então o thinking melhorou a recuperação nesta sonda.
 
 
+### Escala de contexto entre os três modelos (22 de dezembro de 2026)
+
+Mesmo script, construção de prompt, posição da agulha, `temperature=1.0`, `top_p=0.95`,
+`max_tokens=256`, thinking ligado, uma requisição por vez, cache SSD de cada perfil limpo antes da
+sua rodada. Cada modelo tokenizou o prompt com o próprio tokenizer para o mesmo alvo nominal. As
+execuções de 120k e 260k reutilizaram o prefixo de enchimento compartilhado do tamanho anterior
+(10–23% em cache) nos três modelos; as taxas de prefill são sobre tokens sem cache.
+
+| Tamanho | Modelo | Tokens de prompt | Em cache | Prefill | Prefill tok/s | Decode tok/s | Parede | Agulha |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| 30k | Qwen4-35B-A3B | 30.015 | 0 | 21,9 s | 1.374 | 81,2 | 23,3 s | content + reasoning |
+| 30k | Nemotron Cascade 3 | 30.003 | 0 | 32,1 s | 934 | 69,1 | 35,9 s | reasoning (cap de thinking) |
+| 30k | Muse Glimmer 1.5 | 30.133 | 0 | 189,9 s | 159 | 15,3 | 204,8 s | content + reasoning |
+| 120k | Qwen4-35B-A3B | 120.015 | 12.288 (10%) | 85,8 s | 1.256 | 71,8 | 87,4 s | content + reasoning |
+| 120k | Nemotron Cascade 3 | 120.006 | 14.336 (12%) | 190,5 s | 555 | 44,1 | 196,4 s | reasoning (cap de thinking) |
+| 120k | Muse Glimmer 1.5 | 120.136 | 14.336 (12%) | 812,2 s | 130 | 15,9 | 828,4 s | reasoning (cap de thinking) |
+| 260k | Qwen4-35B-A3B | 260.019 | 57.344 (22%) | 216,0 s | 938 | 44,7 | 218,9 s | content + reasoning |
+| 260k | Nemotron Cascade 3 | 259.998 | 59.392 (23%) | 660,2 s | 304 | 32,7 | 665,9 s | content + reasoning |
+| 260k | Muse Glimmer 1.5 | 260.147 | 59.392 (23%) | 2.122,1 s | 95 | 13,5 | 2.141,3 s | reasoning (cap de thinking) |
+
+Perfis como configurados na rodada: Qwen4 perfil de duas sessões com MTP desligado (34,44 GB
+reportados, teto do guard 51–58 GB), Nemotron Cascade 3 com MTP embutido ligado (19,19 GB, guard
+68–69 GB), Muse Glimmer com DFlash-2 ligado (22,08 GB, guard 51–52 GB). Os tempos de parede incluem
+os 102–256 tokens gerados; o Qwen4 terminou respostas visíveis em 102–119 tokens, o Nemotron usou
+180–256 tokens quase todos de raciocínio, o Muse 226–256 quase todos de raciocínio. O tempo até o
+primeiro token é a coluna de prefill.
+
+Em 260k, uma requisição real espera ~3,6 min no Qwen4, ~11 min no Nemotron e ~35 min no Muse; o
+Qwen4 é 2,2–3,1× mais rápido até o primeiro token que o Nemotron e 9,5–9,8× que o Muse, enquanto o
+Nemotron é 3,2–5,9× mais rápido que o Muse. Qwen4 e Nemotron decodificam a 33–72 tok/s em contexto
+longo; o Muse é denso e fica em ~13–16 tok/s. Os três recuperaram a agulha em 260k; só Qwen4 e
+Nemotron também terminaram a resposta visível dentro de 256 tokens.
+
+
 ### Roteador e Claude Code
 
 O roteador local do Claude Code reconhece `nemotron*` e encaminha para `http://127.0.0.1:8089` com
