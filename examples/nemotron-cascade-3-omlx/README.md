@@ -180,6 +180,11 @@ improved retrieval in this probe.
 
 ### Cross-model context scaling (December 22, 2026)
 
+> **Muse update (December 23):** the Muse Glimmer rows below are the oMLX `0.8.7` baseline. The
+> [Splash profile](../muse-glimmer-15-30b-splash/README.md) with the Meta INT4 DFlash2 assistant
+> measures 373.8 / 188.2 / 135.7 prefill tok/s and 46.3 / 33.8 / 19.9 decode tok/s at 30k / 120k /
+> 260k (wall 85.8 s / 566.3 s / 1599.9 s).
+
 Same probe script, prompt construction, needle placement, `temperature=1.0`, `top_p=0.95`,
 `max_tokens=256`, thinking enabled, one request at a time, each profile's SSD cache cleared before
 its run. Each model tokenized the prompt with its own tokenizer to the same nominal target. The

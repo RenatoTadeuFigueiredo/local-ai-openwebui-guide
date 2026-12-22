@@ -1,0 +1,5 @@
+;; Splash profile sandbox: keep the local API usable but deny every outbound
+;; connection. The model and draft are loaded from local directories.
+(version 1)
+(allow default)
+(deny network-outbound)

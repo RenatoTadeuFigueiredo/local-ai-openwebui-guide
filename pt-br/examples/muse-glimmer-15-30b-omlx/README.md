@@ -2,6 +2,12 @@
 
 > [English](../../../examples/muse-glimmer-15-30b-omlx/README.md) · **Português**
 
+> **Substituído em desempenho pelo [perfil Splash](../muse-glimmer-15-30b-splash/README.md).**
+> O Splash 1.9.1 com o assistente DFlash2 INT4 da Meta roda o mesmo checkpoint 2,36× mais rápido no
+> prefill em 30k (373,8 vs 158,7 tok/s), 3,0× mais rápido no decode em 30k e 1,86× mais rápido em
+> três requests concorrentes. Este bundle oMLX fica como baseline e fallback; rode apenas um perfil
+> na porta 8088.
+
 **Data de referência:** 21 de dezembro de 2026
 **Hardware medido:** MacBook Pro com Apple M3 Max, GPU de 40 núcleos e 128 GB de memória unificada
 **Sistema/runtime:** macOS 15 ou superior, Python 3.12, oMLX `0.8.7`

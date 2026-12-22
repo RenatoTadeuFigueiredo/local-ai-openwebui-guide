@@ -94,7 +94,8 @@ Reference code for what the documents describe. Not required in order to follow 
 | [`examples/qwen38-official-omlx/`](examples/qwen38-official-omlx/) | Model install bundle with pinned revision, hashes, and a verifier |
 | [`examples/ornith15-omlx/`](examples/ornith15-omlx/) | Second isolated profile: 9B with Lightning MTP, own port, verifier and wiring script |
 | [`examples/qwen4-35b-omlx/`](examples/qwen4-35b-omlx/) | Current-generation MoE bundle (35B total / 3B active) on oMLX 0.8.6rc1, with the FP8-versus-4-bit sizing rationale |
-| [`examples/muse-glimmer-15-30b-omlx/`](examples/muse-glimmer-15-30b-omlx/) | Dense 30B vision-language bundle with pinned oQ4e checkpoint, DFlash-2 4-bit draft, oMLX 0.8.7 and measured comparison against Qwen4 |
+| [`examples/muse-glimmer-15-30b-splash/`](examples/muse-glimmer-15-30b-splash/) | **Optimized Muse Glimmer 1.5 30B**: pinned oQ4e checkpoint, Meta INT4 DFlash2 assistant, Splash 1.9.1 with Neural Engine FFN split, 4 lanes and measured speedup over oMLX |
+| [`examples/muse-glimmer-15-30b-omlx/`](examples/muse-glimmer-15-30b-omlx/) | Baseline/fallback Muse Glimmer 1.5 30B oMLX 0.8.7 bundle with pinned oQ4e checkpoint, DFlash-2 4-bit draft and measured comparison against Qwen4 |
 | [`examples/nemotron-cascade-3-omlx/`](examples/nemotron-cascade-3-omlx/) | Hybrid Mamba-2/MoE 30B-A3B bundle with pinned oQ4e-MTP checkpoint, native depth-3 MTP, oMLX 0.8.7 and measured comparison against Qwen4 and Muse |
 | [`examples/local-ai-control/`](examples/local-ai-control/) | Keeps the whole stack off at login and gives it a `local-ai up` / `local-ai down` switch |
 | [`examples/localagent-dashboard/`](examples/localagent-dashboard/) | Local Grafana stack per profile: exporter, Prometheus and a tabbed dashboard, loopback only |

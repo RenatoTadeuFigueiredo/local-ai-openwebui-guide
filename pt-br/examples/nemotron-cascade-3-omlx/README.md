@@ -184,6 +184,11 @@ mensagem."), então o thinking melhorou a recuperação nesta sonda.
 
 ### Escala de contexto entre os três modelos (22 de dezembro de 2026)
 
+> **Atualização Muse (23 de dezembro):** as linhas do Muse Glimmer abaixo são o baseline oMLX
+> `0.8.7`. O [perfil Splash](../muse-glimmer-15-30b-splash/README.md) com o assistente DFlash2 INT4
+> da Meta mede 373,8 / 188,2 / 135,7 tok/s de prefill e 46,3 / 33,8 / 19,9 tok/s de decode em
+> 30k / 120k / 260k (parede 85,8 s / 566,3 s / 1.599,9 s).
+
 Mesmo script, construção de prompt, posição da agulha, `temperature=1.0`, `top_p=0.95`,
 `max_tokens=256`, thinking ligado, uma requisição por vez, cache SSD de cada perfil limpo antes da
 sua rodada. Cada modelo tokenizou o prompt com o próprio tokenizer para o mesmo alvo nominal. As
