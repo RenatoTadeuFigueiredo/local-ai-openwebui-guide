@@ -63,7 +63,8 @@ Splash 1.9.1 foi escolhido pelos números publicados em M3 Max e pelo suporte at
   SHA-256 verificado;
 - contexto operacional de `262144` tokens (o checkpoint declara `1048576`), imposto por
   `--max-context` do Splash;
-- DFlash2 habilitado contra o diretório local `assistant/`; visão ignorada com `--language-only`;
+- DFlash2 habilitado contra o diretório local `assistant/` com `--verify-rows all` (verificação
+  fixa de 8 linhas em vez de adaptativa); visão ignorada com `--language-only`;
 - 4 lanes concorrentes, cache de prefixo SSD persistente de 40 GB em `state/cache/`;
 - fachada texto puro via `--no-webui --language-only --offline`; rotas
   `/v1/chat/completions`, `/v1/messages` (Anthropic Messages), `/v1/responses`, `/v1/models`,
@@ -104,11 +105,18 @@ comparação oMLX (`max_tokens=256`, thinking padrão `xhigh`, mesmos prompts, ~
 
 | Tarefa | Decode tok/s no servidor | tok/s efetivo na parede |
 |---|---:|---:|
-| Parágrafo em prosa | 29–36 | 29,1–36,2 |
-| Código Python | ~42,6 | 42,6 |
-| Objeto JSON | ~132 | 131,8 |
+| Parágrafo em prosa | 33,6–36,1 | 33,6–36,1 |
+| Código Python | 59,4–66,3 | 59,4–66,3 |
+| Objeto JSON | 133–149 | 133–149 |
 
-Aceitação DFlash: 3,4–7,6 tokens/ciclo. As saídas variam entre execuções com `--verify-rows auto`.
+A produção usa `--verify-rows all` — o equivalente no Splash de `dflash_verify_mode: "dflash"` do
+oMLX (não-adaptativo): todas as linhas do bloco do draft são verificadas, o greedy repete em
+servidor isolado. Com o padrão anterior `--verify-rows auto`, os mesmos prompts mediam 29–37 prosa,
+~42,6 código e ~132 JSON; a verificação fixa elevou código ~40–55% e JSON ~5–15%, prosa igual.
+Aceitação DFlash: 3,9–7,6 tokens/ciclo. Um probe de 30k depois da troca mediu 87,4 s de prefill
+(345 tok/s sem cache), 43,9 tok/s de decode e 93,2 s de parede; a rodada auto anterior em 30k foi
+80,3 s / 374 tok/s / 46,3 / 85,8 s — verify rows só muda a verificação do decode, então a diferença
+de prefill é variância de rodada/calibração (cache de calibração ANE vs calibração nova).
 Prosa curta não é mais rápida que o número antigo do servidor oMLX (38,8 tok/s greedy); saída
 estruturada é bem mais rápida. Os ganhos maiores estão no prefill e em contexto longo.
 

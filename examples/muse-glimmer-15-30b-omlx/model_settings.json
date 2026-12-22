@@ -49,7 +49,8 @@
       "qwen4_ple_ssd_offload": false,
       "dflash_draft_model": "__DRAFT_DIR__",
       "dflash_draft_quant_enabled": false,
-      "dflash_block_size": 8
+      "dflash_block_size": 8,
+      "dflash_verify_mode": "dflash"
     }
   }
 }

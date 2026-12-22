@@ -64,7 +64,8 @@ support.
   `runtime/splash/` with SHA-256 verified;
 - an operating context of `262144` tokens (checkpoint declares `1048576`), enforced by Splash's
   `--max-context`;
-- DFlash2 enabled against the local `assistant/` directory; vision skipped with `--language-only`;
+- DFlash2 enabled against the local `assistant/` directory with `--verify-rows all` (fixed 8-row
+  verification instead of adaptive sizing); vision skipped with `--language-only`;
 - 4 concurrent request lanes, 40 GB persistent SSD prefix cache in `state/cache/`;
 - text-only facade via Splash `--no-webui --language-only --offline`; `/v1/chat/completions`,
   `/v1/messages` (Anthropic Messages), `/v1/responses`, `/v1/models`, `/status`, `/health`;
@@ -105,11 +106,18 @@ the oMLX comparison (`max_tokens=256`, thinking default `xhigh`, same prompts, ~
 
 | Task | Server decode tok/s | Effective wall tok/s |
 |---|---:|---:|
-| Prose paragraph | 29–36 | 29.1–36.2 |
-| Python code | ~42.6 | 42.6 |
-| JSON object | ~132 | 131.8 |
+| Prose paragraph | 33.6–36.1 | 33.6–36.1 |
+| Python code | 59.4–66.3 | 59.4–66.3 |
+| JSON object | 133–149 | 133–149 |
 
-DFlash acceptance was 3.4–7.6 tokens/cycle. Outputs vary run to run with `--verify-rows auto`.
+Production uses `--verify-rows all` — the Splash equivalent of oMLX `dflash_verify_mode: "dflash"`
+(non-adaptive): every row of the draft block is verified, greedy output repeats on an isolated
+server. With the former default `--verify-rows auto` the same prompts measured 29–37 prose, ~42.6
+code and ~132 JSON; fixed verification raised code ~40–55% and JSON ~5–15%, prose unchanged.
+DFlash acceptance is 3.9–7.6 tokens/cycle. A 30k probe after the switch measured 87.4 s prefill
+(345 tok/s uncached), 43.9 tok/s decode and 93.2 s wall; the earlier auto run at 30k was 80.3 s /
+374 tok/s / 46.3 / 85.8 s — verify rows only change decode verification, so the prefill delta is
+run/calibration variance (ANE calibration cache vs fresh calibration).
 Short prose is not faster than the old oMLX server figure (38.8 tok/s greedy); structured output is
 much faster. The larger gains are prefill and long context.
 

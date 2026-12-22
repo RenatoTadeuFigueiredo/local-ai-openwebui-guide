@@ -63,4 +63,4 @@ exec /usr/bin/sandbox-exec -f "$SANDBOX" \
   --served-model-name muse-glimmer-15-30b --announce-served-name \
   --max-context 262144 --max-concurrent-requests 4 \
   --max-cache-disk 40G --persistent-cache --cache-dir "$STATE/cache" \
-  --idle-release off
+  --idle-release off --verify-rows all

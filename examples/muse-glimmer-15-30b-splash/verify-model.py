@@ -319,6 +319,7 @@ def validate_isolation() -> None:
         '--max-context 262144 --max-concurrent-requests 4',
         '--max-cache-disk 40G --persistent-cache --cache-dir "$STATE/cache"',
         '--idle-release off',
+        '--verify-rows all',
         '/usr/bin/sandbox-exec -f "$SANDBOX"',
     )
     for literal in required_serve:
