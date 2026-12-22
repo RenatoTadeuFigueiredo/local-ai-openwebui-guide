@@ -236,6 +236,39 @@ longo; o Muse é denso e fica em ~13–16 tok/s. Os três recuperaram a agulha e
 Nemotron também terminaram a resposta visível dentro de 256 tokens.
 
 
+### Três requisições concorrentes (22 de dezembro de 2026)
+
+Os três perfis configuram `max_concurrent_requests: 2`, então a terceira requisição simultânea
+espera na fila do scheduler. Medido com três prompts frios (~25k–27k tokens cada, nonces distintos,
+thinking ligado, `max_tokens=64`) enviados ao mesmo tempo:
+
+| Modelo | Tokens de prompt cada | TTFT req 1 / 2 / 3 | As 3 terminaram | TTFT frio único no mesmo tamanho | Escala total |
+|---|---:|---:|---:|---:|---:|
+| Qwen4-35B-A3B | 25.795 | 39,5 s / 39,6 s / 59,5 s | 60,3 s | ~18,8 s | 3,2× |
+| Nemotron Cascade 3 | 27.180 | 43,7 s / 46,5 s / 71,4 s | 72,2 s | ~29,1 s | 2,5× |
+| Muse Glimmer 1.5 | 24.752 | 297,3 s / 297,3 s / 459,4 s | 462,8 s | ~156 s | 3,0× |
+
+As duas primeiras dividem a GPU e terminam em cerca de 2× o prefill de uma requisição; a terceira
+espera uma vaga e termina em cerca de 3×. O tempo de parede total fica em ~2,5–3,2× uma requisição
+fria. O decode também cai enquanto duas requisições dividem os lotes: no par medido, o decode do
+servidor ficou em 26,6–64,9 tok/s no Qwen4, 16,9 tok/s no Nemotron e 6,4–6,7 tok/s no Muse, voltando
+à taxa solo quando a terceira rodou sozinha.
+
+Projeção de tempo para as três terminarem em 120k e 260k, usando os fatores medidos e prefill frio
+único nas taxas sem cache medidas (sem cache de prefixo compartilhado entre as três):
+
+| Modelo | 30k | 120k | 260k |
+|---|---:|---:|---:|
+| Qwen4-35B-A3B | ~70 s | ~5,1 min | ~14,8 min |
+| Nemotron Cascade 3 | ~80 s | ~9,0 min | ~35,7 min |
+| Muse Glimmer 1.5 | ~9,5 min | ~46 min | ~2 h 18 min |
+
+Subir `max_concurrent_requests` para 3 iniciaria as três juntas, mas cada uma das duas primeiras
+esperaria ~3× o tempo único em vez de ~2×; o tempo total fica praticamente igual porque o trabalho de
+prefill na GPU é o mesmo. A política de 2 vagas mantém duas requisições com menor latência e deixa a
+terceira na fila.
+
+
 ### Roteador e Claude Code
 
 O roteador local do Claude Code reconhece `nemotron*` e encaminha para `http://127.0.0.1:8089` com

@@ -230,6 +230,39 @@ and stays around 13–16 tok/s. All three retrieved the needle at 260k; only Qwe
 finished the visible answer within 256 tokens.
 
 
+### Three concurrent requests (December 22, 2026)
+
+All three profiles configure `max_concurrent_requests: 2`, so a third simultaneous request waits in
+the scheduler queue. Measured with three cold prompts (~25k–27k tokens each, distinct nonces,
+thinking enabled, `max_tokens=64`) submitted at once:
+
+| Model | Prompt tokens each | TTFT req 1 / 2 / 3 | All 3 finished | Single cold TTFT at same size | Total scaling |
+|---|---:|---:|---:|---:|---:|
+| Qwen4-35B-A3B | 25,795 | 39.5 s / 39.6 s / 59.5 s | 60.3 s | ~18.8 s | 3.2× |
+| Nemotron Cascade 3 | 27,180 | 43.7 s / 46.5 s / 71.4 s | 72.2 s | ~29.1 s | 2.5× |
+| Muse Glimmer 1.5 | 24,752 | 297.3 s / 297.3 s / 459.4 s | 462.8 s | ~156 s | 3.0× |
+
+The first two requests share the GPU and finish at roughly 2× the single-request prefill time; the
+third waits for a slot and finishes at roughly 3×. Total wall time is therefore about 2.5–3.2× a
+single cold request. Decode speed also drops while two requests share the decode batches: measured
+server decode during the pair was 26.6–64.9 tok/s on Qwen4, 16.9 tok/s on Nemotron and 6.4–6.7
+tok/s on Muse, rising back to the solo rate once the third ran alone.
+
+Projected all-three-finish time at 120k and 260k, using the measured scaling factors and full-cold
+single-request prefill at the measured uncached rates (no shared-prefix cache between the three):
+
+| Model | 30k | 120k | 260k |
+|---|---:|---:|---:|
+| Qwen4-35B-A3B | ~70 s | ~5.1 min | ~14.8 min |
+| Nemotron Cascade 3 | ~80 s | ~9.0 min | ~35.7 min |
+| Muse Glimmer 1.5 | ~9.5 min | ~46 min | ~2 h 18 min |
+
+Raising `max_concurrent_requests` to 3 would start all three together, but each of the first two
+would then wait ~3× single instead of ~2×; total wall time is roughly unchanged because the GPU
+prefill work is the same. The 2-slot policy keeps two requests at better latency and queues the
+third.
+
+
 ### Router and Claude Code
 
 The local Claude Code router recognizes `nemotron*` and forwards to `http://127.0.0.1:8089` with
